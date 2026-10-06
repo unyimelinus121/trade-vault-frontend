@@ -1,0 +1,21 @@
+{
+  "name": "TradeVault Nigeria",
+  "short_name": "TradeVault",
+  "description": "Trade gift cards safely, quickly and at the best rates.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050906",
+  "theme_color": "#11984b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

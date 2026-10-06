@@ -1,0 +1,12 @@
+<svg width="144" height="144" viewBox="0 0 144 144" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title">
+  <title id="title">TradeVault</title>
+  <defs>
+    <linearGradient id="vault-gradient" x1="18" y1="16" x2="130" y2="132" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#39E879"/>
+      <stop offset="1" stop-color="#11984B"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="128" height="128" rx="32" fill="#050906" stroke="#1FBB60" stroke-width="3"/>
+  <path d="M32 37H112L97 55H79V103L64 116L49 103V55H32V37Z" fill="#F8FBFF"/>
+  <path d="M76 72L93 94L120 48L130 57L96 117L76 91V72Z" fill="url(#vault-gradient)"/>
+</svg>

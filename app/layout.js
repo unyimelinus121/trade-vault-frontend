@@ -4,9 +4,15 @@ import AssetRecovery from "./components/asset-recovery";
 export const metadata = {
   title: "TradeVault | Trade Gift Cards Instantly",
   description: "Trade gift cards safely, quickly and at the best rates.",
+  manifest: "/site.webmanifest",
   icons: {
-    icon: [{ url: "/tradevault-mark.svg?v=2", type: "image/svg+xml" }],
-    shortcut: "/tradevault-mark.svg?v=2",
+    icon: [
+      { url: "/favicon-tv.ico", sizes: "48x48", type: "image/x-icon" },
+      { url: "/tradevault-favicon.svg", sizes: "any", type: "image/svg+xml" },
+      { url: "/favicon-48.png", sizes: "48x48", type: "image/png" },
+    ],
+    shortcut: "/favicon-tv.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
