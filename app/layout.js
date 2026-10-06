@@ -4,6 +4,10 @@ import AssetRecovery from "./components/asset-recovery";
 export const metadata = {
   title: "TradeVault | Trade Gift Cards Instantly",
   description: "Trade gift cards safely, quickly and at the best rates.",
+  icons: {
+    icon: [{ url: "/tradevault-mark.svg?v=2", type: "image/svg+xml" }],
+    shortcut: "/tradevault-mark.svg?v=2",
+  },
 };
 
 export const viewport = {
