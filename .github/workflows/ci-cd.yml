@@ -74,25 +74,26 @@ jobs:
         with:
           name: trade-vault-frontend-image
           path: /tmp/trade-vault-image
-      - name: Configure password-authenticated SSH
+      - name: Configure SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           test -n "$DEPLOY_HOST"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sshpass
+          test -n "$DEPLOY_SSH_KEY"
           install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -T 10 -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Deploy immutable frontend image
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          SSHPASS: ${{ secrets.DEPLOY_PASSWORD }}
           IMAGE_TAG: ${{ needs.image.outputs.tag }}
         run: |
-          sshpass -e scp -o PreferredAuthentications=password -o PubkeyAuthentication=no /tmp/trade-vault-image/trade-vault-frontend.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/trade-vault-frontend.tar.gz"
-          sshpass -e ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; docker version >/dev/null; docker compose version >/dev/null; cd .trade-vault; test -f docker-compose.yml; gzip -dc /tmp/trade-vault-frontend.tar.gz | docker load; rm -f /tmp/trade-vault-frontend.tar.gz; touch images.env; (grep -v '^FRONTEND_IMAGE_TAG=' images.env || true) > images.env.tmp; printf 'FRONTEND_IMAGE_TAG=%s\n' '$IMAGE_TAG' >> images.env.tmp; mv images.env.tmp images.env; docker compose --env-file .env --env-file images.env pull edge certbot; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 frontend; if docker compose --env-file .env --env-file images.env run --rm --entrypoint sh certbot -c 'test -s /etc/letsencrypt/live/tradevault/fullchain.pem'; then docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload; else docker compose --env-file .env --env-file images.env stop edge || true; docker compose --env-file .env --env-file images.env run --rm --publish 80:80 certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; fi; docker compose --env-file .env --env-file images.env ps frontend edge"
+          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes /tmp/trade-vault-image/trade-vault-frontend.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/trade-vault-frontend.tar.gz"
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; docker version >/dev/null; docker compose version >/dev/null; cd .trade-vault; test -f docker-compose.yml; gzip -dc /tmp/trade-vault-frontend.tar.gz | docker load; rm -f /tmp/trade-vault-frontend.tar.gz; touch images.env; (grep -v '^FRONTEND_IMAGE_TAG=' images.env || true) > images.env.tmp; printf 'FRONTEND_IMAGE_TAG=%s\n' '$IMAGE_TAG' >> images.env.tmp; mv images.env.tmp images.env; docker compose --env-file .env --env-file images.env pull edge certbot; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 frontend; if docker compose --env-file .env --env-file images.env run --rm --entrypoint sh certbot -c 'test -s /etc/letsencrypt/live/tradevault/fullchain.pem'; then docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload; else docker compose --env-file .env --env-file images.env stop edge || true; docker compose --env-file .env --env-file images.env run --rm --publish 80:80 certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; fi; docker compose --env-file .env --env-file images.env ps frontend edge"
 
   renew-certificate:
     if: github.event_name == 'schedule' && vars.DEPLOY_ENABLED == 'true'
@@ -101,20 +102,21 @@ jobs:
     environment: production
     timeout-minutes: 10
     steps:
-      - name: Configure password-authenticated SSH
+      - name: Configure SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           test -n "$DEPLOY_HOST"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends sshpass
+          test -n "$DEPLOY_SSH_KEY"
           install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -T 10 -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Renew certificate without stopping Nginx
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          SSHPASS: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
-          sshpass -e ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; cd .trade-vault; docker compose --env-file .env --env-file images.env pull certbot; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload"
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; cd .trade-vault; docker compose --env-file .env --env-file images.env pull certbot; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload"
