@@ -78,22 +78,38 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
           test -n "$DEPLOY_HOST"
-          test -n "$DEPLOY_SSH_KEY"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+          else
+            test -n "$DEPLOY_PASSWORD"
+            command -v sshpass >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends sshpass; }
+          fi
           ssh-keyscan -T 10 -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Deploy immutable frontend image
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
           IMAGE_TAG: ${{ needs.image.outputs.tag }}
         run: |
-          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes /tmp/trade-vault-image/trade-vault-frontend.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/trade-vault-frontend.tar.gz"
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; docker version >/dev/null; docker compose version >/dev/null; cd .trade-vault; test -f docker-compose.yml; gzip -dc /tmp/trade-vault-frontend.tar.gz | docker load; rm -f /tmp/trade-vault-frontend.tar.gz; touch images.env; (grep -v '^FRONTEND_IMAGE_TAG=' images.env || true) > images.env.tmp; printf 'FRONTEND_IMAGE_TAG=%s\n' '$IMAGE_TAG' >> images.env.tmp; mv images.env.tmp images.env; docker compose --env-file .env --env-file images.env pull edge certbot; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 frontend; if docker compose --env-file .env --env-file images.env run --rm --entrypoint sh certbot -c 'test -s /etc/letsencrypt/live/tradevault/fullchain.pem'; then docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload; else docker compose --env-file .env --env-file images.env stop edge || true; docker compose --env-file .env --env-file images.env run --rm --publish 80:80 certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; fi; docker compose --env-file .env --env-file images.env ps frontend edge"
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            SSH=(ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes)
+            SCP=(scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes)
+          else
+            test -n "$DEPLOY_PASSWORD"
+            export SSHPASS="$DEPLOY_PASSWORD"
+            SSH=(sshpass -e ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no)
+            SCP=(sshpass -e scp -o PreferredAuthentications=password -o PubkeyAuthentication=no)
+          fi
+          "${SCP[@]}" /tmp/trade-vault-image/trade-vault-frontend.tar.gz "$DEPLOY_USER@$DEPLOY_HOST:/tmp/trade-vault-frontend.tar.gz"
+          "${SSH[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; docker version >/dev/null; docker compose version >/dev/null; cd .trade-vault; test -f docker-compose.yml; gzip -dc /tmp/trade-vault-frontend.tar.gz | docker load; rm -f /tmp/trade-vault-frontend.tar.gz; touch images.env; (grep -v '^FRONTEND_IMAGE_TAG=' images.env || true) > images.env.tmp; printf 'FRONTEND_IMAGE_TAG=%s\n' '$IMAGE_TAG' >> images.env.tmp; mv images.env.tmp images.env; docker compose --env-file .env --env-file images.env pull edge certbot; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 frontend; if docker compose --env-file .env --env-file images.env run --rm --entrypoint sh certbot -c 'test -s /etc/letsencrypt/live/tradevault/fullchain.pem'; then docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload; else docker compose --env-file .env --env-file images.env stop edge || true; docker compose --env-file .env --env-file images.env run --rm --publish 80:80 certbot certonly --standalone --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env up -d --no-deps --wait --wait-timeout 120 edge; fi; docker compose --env-file .env --env-file images.env ps frontend edge"
 
   renew-certificate:
     if: github.event_name == 'schedule' && vars.DEPLOY_ENABLED == 'true'
@@ -106,17 +122,31 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
           test -n "$DEPLOY_HOST"
-          test -n "$DEPLOY_SSH_KEY"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+            chmod 600 ~/.ssh/id_ed25519
+          else
+            test -n "$DEPLOY_PASSWORD"
+            command -v sshpass >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends sshpass; }
+          fi
           ssh-keyscan -T 10 -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Renew certificate without stopping Nginx
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; cd .trade-vault; docker compose --env-file .env --env-file images.env pull certbot; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload"
+          if [ -n "$DEPLOY_SSH_KEY" ]; then
+            SSH=(ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes)
+          else
+            test -n "$DEPLOY_PASSWORD"
+            export SSHPASS="$DEPLOY_PASSWORD"
+            SSH=(sshpass -e ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no)
+          fi
+          "${SSH[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "set -eu; cd .trade-vault; docker compose --env-file .env --env-file images.env pull certbot; docker compose --env-file .env --env-file images.env run --rm certbot certonly --webroot --webroot-path=/var/www/certbot --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring --renew-with-new-domains --cert-name tradevault -d tradevaultnigeria.com -d www.tradevaultnigeria.com; docker compose --env-file .env --env-file images.env exec -T edge nginx -s reload"
