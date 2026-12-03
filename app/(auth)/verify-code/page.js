@@ -1,8 +1,20 @@
 "use client";
 
 import { usePublicAuth } from "@/app/providers/publicProvider/publicAuthProvider";
+import { maskEmailAddress } from "@/app/lib/verification-email.mjs";
+import Link from "next/link";
+import { useSyncExternalStore } from "react";
+
+function subscribeToVerificationEmail() {
+  return () => {};
+}
 
 export default function VerifyCodePage() {
+  const verificationEmail = useSyncExternalStore(
+    subscribeToVerificationEmail,
+    () => localStorage.getItem("verificationEmail") || "",
+    () => "",
+  );
   const {
     verificationCode,
     handleVerificationCode,
@@ -15,6 +27,10 @@ export default function VerifyCodePage() {
     message,
   } = usePublicAuth();
 
+  function useDifferentEmail() {
+    localStorage.removeItem("verificationEmail");
+  }
+
   return (
     <main className="relative grid min-h-screen place-items-center overflow-x-hidden px-6 py-24">
       <section className="stitch-panel relative w-full max-w-[500px] rounded-3xl p-9 max-[520px]:p-6">
@@ -26,9 +42,15 @@ export default function VerifyCodePage() {
           Enter your code.
         </h1>
 
-        <p className="mt-3 text-sm text-on-surface-variant">
-          We sent a verification code to your email address.
+        <p className="mt-3 text-sm leading-6 text-on-surface-variant">
+          We sent a six-digit verification code
+          {verificationEmail ? <> to <strong className="text-on-surface">{maskEmailAddress(verificationEmail)}</strong></> : " to your email address"}.
         </p>
+
+        <div className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/[.07] px-4 py-3 text-sm leading-6 text-amber-100">
+          Not in your inbox? Check <strong>Spam or Junk</strong> and Promotions, then search for
+          <strong> TradeVault</strong>. Delivery can take up to one minute.
+        </div>
 
         <form onSubmit={verifyRegistrationCode} className="mt-8 space-y-5">
           <label className="block">
@@ -81,6 +103,16 @@ export default function VerifyCodePage() {
             >
               {resendLoading ? "Sending new code…" : resendCooldown > 0 ? `Request another code in ${resendCooldown}s` : "Request a new code"}
             </button>
+            <p className="mt-4 text-xs text-on-surface-variant">
+              Wrong email?{" "}
+              <Link
+                href="/registration"
+                onClick={useDifferentEmail}
+                className="font-bold text-primary hover:text-on-surface"
+              >
+                Register with a different address
+              </Link>
+            </p>
           </div>
         </form>
       </section>
